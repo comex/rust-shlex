@@ -83,40 +83,31 @@ impl<'a> Shlex<'a> {
 
     fn parse_double(&mut self, result: &mut Vec<u8>) -> Result<(), ()> {
         loop {
-            if let Some(ch2) = self.next_char() {
-                match ch2 as char {
-                    '\\' => {
-                        if let Some(ch3) = self.next_char() {
-                            match ch3 as char {
-                                // \$ => $
-                                '$' | '`' | '"' | '\\' => { result.push(ch3); },
-                                // \<newline> => nothing
-                                '\n' => {},
-                                // \x => =x
-                                _ => { result.push(b'\\'); result.push(ch3); }
-                            }
-                        } else {
-                            return Err(());
-                        }
-                    },
-                    '"' => { return Ok(()); },
-                    _ => { result.push(ch2); },
-                }
-            } else {
-                return Err(());
+            let ch2 = self.next_char().ok_or(())?;
+            match ch2 as char {
+                '\\' => {
+                    let ch3 = self.next_char().ok_or(())?;
+                    match ch3 as char {
+                        // \$ => $
+                        '$' | '`' | '"' | '\\' => { result.push(ch3); },
+                        // \<newline> => nothing
+                        '\n' => {},
+                        // \x => =x
+                        _ => { result.push(b'\\'); result.push(ch3); }
+                    }
+                },
+                '"' => { return Ok(()); },
+                _ => { result.push(ch2); },
             }
         }
     }
 
     fn parse_single(&mut self, result: &mut Vec<u8>) -> Result<(), ()> {
         loop {
-            if let Some(ch2) = self.next_char() {
-                match ch2 as char {
-                    '\'' => { return Ok(()); },
-                    _ => { result.push(ch2); },
-                }
-            } else {
-                return Err(());
+            let ch2 = self.next_char().ok_or(())?;
+            match ch2 as char {
+                '\'' => { return Ok(()); },
+                _ => { result.push(ch2); },
             }
         }
     }
@@ -131,26 +122,19 @@ impl<'a> Shlex<'a> {
 impl Iterator for Shlex<'_> {
     type Item = Vec<u8>;
     fn next(&mut self) -> Option<Self::Item> {
-        if let Some(mut ch) = self.next_char() {
-            // skip initial whitespace
-            loop {
-                match ch as char {
-                    ' ' | '\t' | '\n' => {},
-                    '#' => {
-                        while let Some(ch2) = self.next_char() {
-                            if ch2 as char == '\n' { break; }
-                        }
-                    },
-                    _ => { break; }
-                }
-                if let Some(ch2) = self.next_char() { ch = ch2; } else { return None; }
+        loop {
+            let ch = self.next_char()?;
+            match ch as char {
+                ' ' | '\t' | '\n' => {},
+                '#' => {
+                    while let Some(ch2) = self.next_char() {
+                        if ch2 as char == '\n' { break; }
+                    }
+                },
+                _ => return self.parse_word(ch),
             }
-            self.parse_word(ch)
-        } else { // no initial character
-            None
         }
     }
-
 }
 
 /// Convenience function that consumes the whole byte string at once.  Returns None if the input was
